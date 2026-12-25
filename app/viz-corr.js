@@ -429,6 +429,14 @@
       const fallback = () => { t.classList.add("show"); t.focus(); t.select(); try { document.execCommand("copy"); done(); } catch (e) {} t.classList.remove("show"); };
       if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(done, fallback); else fallback();
     };
+    // Copy the contents of any visible text box (Writing tab: Cite & methods)
+    ERL.copyBox = function (id, b) {
+      const t = document.getElementById(id);
+      if (!t) return;
+      const done = () => { b.dataset.orig = b.dataset.orig || b.innerHTML; b.textContent = ERL.t("Copied ✓", "コピーしました ✓"); setTimeout(() => { b.innerHTML = b.dataset.orig; }, 1800); };
+      const fallback = () => { t.focus(); t.select(); try { if (document.execCommand("copy")) done(); } catch (e) {} };
+      if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(done, fallback); else fallback();
+    };
     Shiny.addCustomMessageHandler("erl_clinic_post", async (m) => {
       try {
         const body = JSON.stringify({ action: "post", code: m.code, client: ERL.clientId(), row: m.row });

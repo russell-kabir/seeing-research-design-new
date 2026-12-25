@@ -38,6 +38,9 @@ jobs:
             any::shiny
             any::bslib
 
+      - name: Record the commit, so downloads can be traced to the exact code
+        run: echo "${GITHUB_SHA::7}" > app/data/BUILD
+
       - name: Build the static site
         run: Rscript -e 'shinylive::export("app", "_site")'
 
