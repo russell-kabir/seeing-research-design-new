@@ -7,7 +7,6 @@ date-released: "2026-12-25"   # change to the day you publish the v1.0.0 release
 authors:
   - family-names: "Kabir"
     given-names: "Russell Sarwar"
-    affiliation: "Hiroshima University"
     # orcid: "https://orcid.org/0000-0000-0000-0000"
 repository-code: "https://github.com/russell-kabir/seeing-research-design-new"
 url: "https://russell-kabir.github.io/seeing-research-design-new/"
