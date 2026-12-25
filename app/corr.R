@@ -1,8 +1,9 @@
 # =============================================================================
 # Correlation & R² tab
 #   1. Spurious correlations (Tyler Vigen, tylervigen.com, CC BY 4.0)
-#   2. Real data: a Japanese subset of the ENglish Reading Online (ENRO) project
-#      (Siegelman et al., 2024, Language Learning, 74(1), 249–294)
+#   2. Reading study: simulated students by default (data-raw/make_reading_demo.R), or the
+#      user's own copy of the ENglish Reading Online (ENRO) data (Siegelman et al., 2024,
+#      Language Learning, 74(1), 249–294), which stays in the browser and is not in this repository
 #   3. R² as overlapping circles (after Heiss, 2021, "Visualizing the explained
 #      variance of a regression with Euler diagrams")
 # Sourced by app.R, which defines the bilingual helpers L(), P(), Lh(), Lc(), sel().
@@ -63,8 +64,19 @@ r_words <- function(r) {
   c(paste(s[1], if (a < .1) "" else d[1], "correlation"), paste0(s[2], if (a < .1) "" else d[2], "相関"))
 }
 
-# ---- 2. ENRO data -------------------------------------------------------------
-ENRO_DEFAULT <- read.csv("data/enro_japan_subset.csv", stringsAsFactors = FALSE, encoding = "UTF-8")
+# ---- 2. Reading study ---------------------------------------------------------
+READING_DEMO <- read.csv("data/reading_demo.csv", stringsAsFactors = FALSE, encoding = "UTF-8")
+ENRO_URL <- "https://osf.io/gzyqf/"
+ENRO_DOI <- "https://doi.org/10.1111/lang.12586"
+options(shiny.maxRequestSize = 50 * 1024^2)   # Shiny's 5 MB default can be too small for a full data file
+
+# Text columns that can be used to keep only some rows of an uploaded file (e.g. first language)
+filter_vars <- function(df) names(df)[vapply(df, function(x) { u <- unique(x[!is.na(x) & x != ""]); !is.numeric(x) && length(u) >= 2 && length(u) <= 100 }, TRUE)]
+
+# One bilingual step in a numbered list (both languages carry the same number)
+step_li <- function(i, en, ja) tagList(tags$li(class = "en", value = i, en), tags$li(class = "ja", lang = "ja", value = i, ja))
+
+# The names below match the ENRO column names, so an uploaded ENRO file is labelled too
 
 ENRO_LABELS <- list(
   read_comp_score = c("Reading comprehension (proportion correct)", "読解（正答率）"),
@@ -82,7 +94,7 @@ ENRO_LABELS <- list(
   eng_speech_proficiency = c("Self-rated speaking proficiency", "スピーキング力の自己評価"),
   age = c("Age", "年齢")
 )
-GROUP_LABELS <- list(gender = c("Gender", "性別"), degree = c("Degree program", "課程"),
+GROUP_LABELS <- list(gender = c("Gender", "性別"), degree = c("Degree program", "課程"), year = c("Year of study", "学年"),
                      eng_status_imputed = c("English status (L1/L2)", "英語の位置づけ（L1／L2）"),
                      source_lang = c("First language", "第一言語"))
 
@@ -154,10 +166,10 @@ corr_tab <- nav_panel(L("Correlation & R²", "相関と R²"), value = "Correlat
               conditionalPanel("output.sp_has_dredge",
                 fig_head(L("1,000 random series vs. the first variable", "ランダムなデータ1,000個 と 1つめの変数"), L("histogram of r · the best match is drawn above in orange", "r のヒストグラム · いちばん一致したものを上の図にオレンジで表示")),
                 fig("sp-dredge")))))),
-      nav_panel(tagList("2 · ", L("Real data: ENRO", "実データ：ENRO")), value = "enro",
+      nav_panel(tagList("2 · ", L("Reading study", "読解の研究")), value = "enro",
         div(class = "tool",
           div(class = "ctrl-col",
-            kicker(L("English Reading Online (ENRO)", "English Reading Online (ENRO)")),
+            kicker(L("Simulated students, or real ENRO data", "シミュレーションの学生、または ENRO の実データ")),
             h3(L("What goes with reading comprehension?", "読解力と一緒に動くものは？")),
             uiOutput("en_about"),
             uiOutput("en_pickers"),
@@ -167,8 +179,8 @@ corr_tab <- nav_panel(L("Correlation & R²", "相関と R²"), value = "Correlat
               input_switch("en_jitter", L("Jitter overlapping dots", "重なった点を少しずらす"), TRUE)),
             div(class = "note", mini(L("Things to try", "試してみよう")),
               tags$ul(
-                LI("Vocabulary vs. reading comprehension: r ≈ .5, so vocabulary accounts for about a quarter of the differences in reading scores (R² ≈ .27).",
-                   "語彙と読解：r ≈ .5 なので、語彙は読解の点のばらつきの約4分の1を説明します（R² ≈ .27）。"),
+                LI("Vocabulary vs. reading comprehension: r ≈ .5, so vocabulary accounts for about a quarter of the differences in reading scores (R² ≈ .25).",
+                   "語彙と読解：r ≈ .5 なので、語彙は読解の点のばらつきの約4分の1を説明します（R² ≈ .25）。"),
                 LI("Reading rate vs. comprehension: a negative r. Do faster readers understand less, or do careful readers slow down?",
                    "読みの速さと読解：r は負。速く読む人ほど理解が浅いのか、それとも丁寧に読む人ほど遅くなるのか？"),
                 LI("Split by a group. Is the correlation the same in each group? With small groups, r jumps around a lot.",
@@ -176,11 +188,19 @@ corr_tab <- nav_panel(L("Correlation & R²", "相関と R²"), value = "Correlat
                 LI("Click any square in the correlation matrix to plot that pair.",
                    "相関行列のマスをクリックすると、その組み合わせを散布図にできます。"))),
             tags$details(class = "upload-box",
-              tags$summary(L("Use your own CSV (e.g. the full ENRO file)", "自分の CSV を使う（例：ENRO の全データ）")),
+              tags$summary(L("Use real data: the ENRO file or your own CSV", "実データを使う：ENRO のファイルや自分の CSV")),
+              tags$ol(class = "small",
+                step_li(1, tagList("Open the ", tags$a(href = ENRO_URL, target = "_blank", rel = "noopener", "ENRO project on OSF"), ". Read its README and any conditions of use."),
+                   tagList(tags$a(href = ENRO_URL, target = "_blank", rel = "noopener", "OSF の ENRO プロジェクト"), "を開き、README と利用条件を読みます。")),
+                step_li(2, "Download the CSV of participants' test scores (one row per reader).", "参加者のテスト得点の CSV（1行に1人）をダウンロードします。"),
+                step_li(3, "Load it below. Then keep one group of readers, for example first language = japanese.", "下で読み込み、一部の読み手だけを残します（例：第一言語 = japanese）。"),
+                step_li(4, tagList("If you report results, cite ", tags$a(href = ENRO_DOI, target = "_blank", rel = "noopener", "Siegelman et al. (2024)"), ". Do not repost the file."),
+                   tagList("結果を報告するときは ", tags$a(href = ENRO_DOI, target = "_blank", rel = "noopener", "Siegelman et al. (2024)"), " を引用してください。ファイルを再配布しないでください。"))),
               P("Columns with numbers become variables; text columns with 2–8 categories (for example L1 vs. L2) become groups. Nothing is uploaded anywhere: the file stays in your browser.",
                 "数値の列は変数に、2〜8カテゴリーの文字の列（例：L1／L2）はグループになります。ファイルはどこにも送られず、ブラウザの中だけで使われます。", cls = "small"),
               fileInput("en_upload", NULL, accept = c(".csv", "text/csv"), buttonLabel = L("Choose CSV…", "CSV を選ぶ…"), placeholder = "No file / ファイルなし"),
-              actionButton("en_reset", L("Back to the ENRO Japan subset", "ENRO 日本サブセットに戻す"), class = "btn-ghost btn-sm"))),
+              uiOutput("en_filter"),
+              actionButton("en_reset", L("Back to the simulated students", "シミュレーションのデータに戻す"), class = "btn-ghost btn-sm"))),
           div(class = "fig-col",
             div(class = "sticky-inner",
               uiOutput("en_head"),
@@ -307,30 +327,64 @@ corr_server <- function(input, output, session) {
                 dr$rbest, abs(d$ci$r), 100 * dr$share, 100 * dr$share7)))
   })
 
-  # ===== 2. ENRO =====
-  en_df <- reactiveVal(ENRO_DEFAULT)
-  en_src <- reactiveVal("enro")
+  # ===== 2. Reading study =====
+  en_raw <- reactiveVal(READING_DEMO)
+  en_src <- reactiveVal("demo")
+  en_keep <- reactiveVal(NULL)   # list(col, val): keep only these rows of an uploaded file
+  en_df <- reactive({
+    df <- en_raw(); k <- en_keep()
+    if (is.null(k)) df else df[!is.na(df[[k$col]]) & df[[k$col]] == k$val, , drop = FALSE]
+  })
   observeEvent(input$en_upload, {
     f <- input$en_upload
     tryCatch({
       df <- read.csv(f$datapath, stringsAsFactors = FALSE, check.names = FALSE)
       if (length(num_vars(df)) < 2) stop("need at least two numeric columns")
-      en_df(df); en_src(f$name)
+      en_keep(NULL); en_raw(df); en_src(f$name)
       showNotification(L(sprintf("Loaded %s (%d rows).", f$name, nrow(df)), sprintf("%s を読み込みました（%d 行）。", f$name, nrow(df))), type = "message")
     }, error = function(e) showNotification(tagList(L("Could not use that CSV:", "その CSV は使えません："), " ", conditionMessage(e)), type = "error"))
   })
-  observeEvent(input$en_reset, { en_df(ENRO_DEFAULT); en_src("enro") })
+  observeEvent(input$en_reset, { en_keep(NULL); en_raw(READING_DEMO); en_src("demo") })
+
+  # keep only some rows of an uploaded file
+  output$en_filter <- renderUI({
+    fv <- filter_vars(en_raw())
+    if (en_src() == "demo" || !length(fv)) return(NULL)
+    first <- if ("source_lang" %in% fv) "source_lang" else fv[1]
+    div(mini(L("Keep only some readers", "一部の読み手だけを残す")),
+      div(class = "grid2",
+        sel("en_fcol", L("Column", "列"), setNames(fv, vapply(fv, function(g) { l <- grp_lab(g); Lc(l[1], l[2]) }, "")), selected = first),
+        sel("en_fval", L("Value", "値"), c("—" = ""))),
+      div(class = "btn-row",
+        actionButton("en_fgo", L("Keep these rows", "この行だけを残す"), class = "btn-primary btn-sm"),
+        actionButton("en_fall", L("Use all rows", "すべての行を使う"), class = "btn-ghost btn-sm")))
+  })
+  observe({
+    df <- en_raw(); cn <- input$en_fcol; req(cn %in% filter_vars(df))
+    tb <- sort(table(df[[cn]][df[[cn]] != ""]), decreasing = TRUE)
+    updateSelectInput(session, "en_fval", choices = setNames(names(tb), sprintf("%s (n = %d)", names(tb), as.integer(tb))))
+  })
+  observeEvent(input$en_fgo, {
+    df <- en_raw(); cn <- input$en_fcol; val <- input$en_fval; req(cn %in% names(df), nzchar(val %||% ""))
+    sub <- df[!is.na(df[[cn]]) & df[[cn]] == val, , drop = FALSE]
+    if (length(num_vars(sub)) < 2) return(showNotification(L("Too few rows with scores for that value.", "その値では、得点のある行が少なすぎます。"), type = "warning"))
+    en_keep(list(col = cn, val = val))
+  })
+  observeEvent(input$en_fall, en_keep(NULL))
 
   output$en_about <- renderUI({
     df <- en_df()
-    if (en_src() == "enro")
-      P(tagList(sprintf("%d Japanese university students who are L2 readers of English, a subset of the ", nrow(df)),
-                tags$a(href = "https://doi.org/10.1111/lang.12586", target = "_blank", "ENRO project"),
-                " (7,000+ readers in 19 countries). Every dot is one student."),
-        tagList(sprintf("英語を第二言語として読む日本の大学生 %d 人のデータです。19か国・7,000人以上が参加した ", nrow(df)),
-                tags$a(href = "https://doi.org/10.1111/lang.12586", target = "_blank", "ENRO プロジェクト"),
-                " の一部です。点1つが学生1人です。"), cls = "small")
-    else P(sprintf("Your file: %s · %d rows.", en_src(), nrow(df)), sprintf("あなたのファイル：%s · %d 行", en_src(), nrow(df)), cls = "small")
+    if (en_src() == "demo")
+      P(tagList(sprintf("%d ", nrow(df)), strong("simulated"), " Japanese university students reading in English. No dot is a real person. The tests follow the ",
+                tags$a(href = ENRO_DOI, target = "_blank", rel = "noopener", "ENRO project"),
+                " (7,000+ readers in 19 countries). Use this to practise, not to report results; you can load the real data below."),
+        tagList("英語で読む日本の大学生 ", sprintf("%d 人の", nrow(df)), strong("シミュレーション"), "データです。実在の人のデータではありません。テストの種類は、19か国・7,000人以上が参加した ",
+                tags$a(href = ENRO_DOI, target = "_blank", rel = "noopener", "ENRO プロジェクト"),
+                " にならっています。練習用なので、結果を報告に使わないでください。実データは下で読み込めます。"), cls = "small")
+    else {
+      k <- en_keep(); f1 <- if (is.null(k)) "" else sprintf(" (%s = %s)", k$col, k$val); f2 <- if (is.null(k)) "" else sprintf("（%s = %s）", k$col, k$val)
+      P(sprintf("Your file: %s · %d rows%s.", en_src(), nrow(df), f1), sprintf("あなたのファイル：%s · %d 行%s", en_src(), nrow(df), f2), cls = "small")
+    }
   })
 
   output$en_pickers <- renderUI({
