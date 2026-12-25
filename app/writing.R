@@ -214,7 +214,27 @@ writing_tab <- nav_panel(L("Writing", "ライティング"), value = "Writing",
               fig_head(L("Share of tokens at each level", "レベルごとのトークンの割合"), L("% of profiled words, by group", "照合した語に対する％・グループ別")),
               fig("wr-vocab"),
               uiOutput("wr_vtext"),
-              uiOutput("wr_voff"))))))))
+              uiOutput("wr_voff"))))),
+      nav_panel(tagList("6 · ", L("Cite & methods", "引用と方法")), value = "cite",
+        div(class = "tool",
+          div(class = "ctrl-col",
+            h4(L("Method text for your thesis", "卒業論文の「方法」の文章")),
+            P("The text follows the boxes and settings on the Measures tab. Tick only the measures you report.",
+              "「指標」タブのチェックと設定に合わせて文章が変わります。論文で報告する指標だけにチェックを入れてください。", cls = "small"),
+            uiOutput("wr_cite_version"),
+            div(class = "note", mini(L("Before you paste it", "貼り付ける前に")),
+              tags$ul(
+                LI("Fill in or delete everything in [brackets]. Only say you checked something if you did.",
+                   "［　］の中は自分で書きかえるか、削除してください。確認したと書けるのは、実際に確認したことだけです。"),
+                LI("Rescore about 10% of your paragraphs (at least 10) in another tool, and hand-check connectives and a/an flags.",
+                   "段落の約10％（少なくとも10段落）を別のツールで再計算し、接続表現と a/an の要確認は手で確認してください。"),
+                LI("Checking MTLD in the Python package taaled? Compare with its “mtldo”. Its “mtld” uses a different formula.",
+                   "Python の taaled で MTLD を確認するときは “mtldo” と比べてください。“mtld” は計算式が違います。"),
+                LI("Keep your input CSV and the results CSV. The last two columns record the version and settings.",
+                   "入力の CSV と結果の CSV は保管してください。最後の2列にバージョンと設定が記録されます。"),
+                LI("In your reference list, put titles in italics.", "参考文献リストでは、書名・雑誌名などを斜体にしてください。")))),
+          div(class = "fig-col wide",
+            uiOutput("wr_cite_text")))))))
 
 # ---- Server -------------------------------------------------------------------------
 writing_server <- function(input, output, session) {
@@ -346,6 +366,32 @@ writing_server <- function(input, output, session) {
     out
   })
 
+  # ---- version, settings and methods text ----
+  cur_settings <- reactive(wr_settings(input$wr_fams %||% character(0), identical(input$wr_mtld, "taaled"), isTRUE(input$wr_ext), udp_version()))
+  udp_version <- reactive({
+    if (!("syntax" %in% (input$wr_fams %||% character(0))) || !identical(wr_syntax_status(), "ok")) return("")
+    p <- UD_PKG; tryCatch(as.character(utils::packageVersion(p)), error = function(e) "")
+  })
+  output$wr_cite_version <- renderUI(div(class = "verdict small good",
+    L(sprintf("You are using version %s.", app_stamp()), sprintf("使用中のバージョン：%s", app_stamp()))))
+  output$wr_cite_text <- renderUI({
+    req(cols_ok())
+    f <- input$wr_fams %||% character(0); res <- results()
+    # if the parser failed there are no clause-based results to describe
+    if ("syntax" %in% f && !identical(wr_syntax_status(), "ok")) f <- setdiff(f, "syntax")
+    ta <- identical(input$wr_mtld, "taaled"); ext <- isTRUE(input$wr_ext)
+    txt <- function(lang) wr_methods(f, ta, ext, nrow(res), sum(is.na(res$hdd)), sum(is.na(res$mattr50)), udp_version(), !is.null(wr_vcustom()), lang)
+    box <- function(id, title, value, rows, lang = NULL) tagList(
+      h4(title),
+      tags$textarea(id = id, class = "wr-cite-box", readonly = NA, rows = rows, lang = lang, value),
+      div(class = "btn-row", tags$button(type = "button", class = "btn btn-ghost btn-sm", onclick = sprintf("ERL.copyBox('%s', this)", id), L("Copy", "コピー"))))
+    tagList(
+      if (identical(wr_data(), WR_DEMO)) div(class = "verdict small warn", L("These are the demo paragraphs. Load your own CSV first.", "これはデモの段落です。先に自分の CSV を読み込んでください。")),
+      box("wr_cite_en", L("Method (English)", "方法（英語）"), txt("en"), 11),
+      box("wr_cite_ja", L("Method (Japanese)", "方法（日本語）"), txt("ja"), 9, "ja"),
+      box("wr_cite_refs", L("References for the ticked measures", "チェックした指標の参考文献"), paste(wr_refs_for(f, ta), collapse = "\n\n"), 12))
+  })
+
   # ---- data tab ----
   output$wr_data_summary <- renderUI({
     req(cols_ok())
@@ -430,9 +476,9 @@ writing_server <- function(input, output, session) {
   })
 
   output$wr_results_csv <- downloadHandler(filename = "writing_measures.csv",
-    content = function(file) write.csv(results_out(), file, row.names = FALSE, fileEncoding = "UTF-8", na = ""))
+    content = function(file) write.csv(add_stamp(results_out(), cur_settings()), file, row.names = FALSE, fileEncoding = "UTF-8", na = ""))
   output$wr_summary_csv <- downloadHandler(filename = "writing_group_means.csv",
-    content = function(file) write.csv(group_summary(), file, row.names = FALSE, fileEncoding = "UTF-8", na = ""))
+    content = function(file) write.csv(add_stamp(group_summary(), cur_settings()), file, row.names = FALSE, fileEncoding = "UTF-8", na = ""))
 
   # ---- causal tab ----
   observe({
@@ -486,7 +532,7 @@ writing_server <- function(input, output, session) {
       kw <- kwic()
       kw$type_label <- vapply(kw$type, function(k) causal_spec(k)$en, "")
       kw$keep <- ""
-      write.csv(kw[, c("id", "group", "column", "type", "type_label", "left", "hit", "right", "review", "keep")], file,
+      write.csv(add_stamp(kw[, c("id", "group", "column", "type", "type_label", "left", "hit", "right", "review", "keep")], paste0("extended_connectives=", if (isTRUE(input$wr_ext)) "on" else "off")), file,
                 row.names = FALSE, fileEncoding = "UTF-8")
     })
 
@@ -585,7 +631,7 @@ writing_server <- function(input, output, session) {
       df <- wr_data(); vw <- vwords(); ids <- df[[input$wr_col_id]]; g <- group_of(df, input$wr_col_group, input$wr_col_group2)
       out <- do.call(rbind, lapply(seq_along(vw), function(i) { w <- vw[[i]]; if (!nrow(w)) return(NULL)
         data.frame(row = i, id = ids[i], group = g[i], word = w$form, headword = w$headword, level = w$level, status = w$status, stringsAsFactors = FALSE) }))
-      write.csv(out, file, row.names = FALSE, fileEncoding = "UTF-8", na = "")
+      write.csv(add_stamp(out, paste0("wordlist=", cur_vlist()$en)), file, row.names = FALSE, fileEncoding = "UTF-8", na = "")
     })
 
   # ---- read tab ----

@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software in a thesis or paper, please cite it as below, and also cite the source of each measure you report (see SOURCES.md)."
+type: software
+title: "Seeing Research Design"
+version: 1.0.0
+date-released: "2026-12-25"   # change to the day you publish the v1.0.0 release
+authors:
+  - family-names: "Kabir"
+    given-names: "Russell Sarwar"
+    affiliation: "Hiroshima University"
+    # orcid: "https://orcid.org/0000-0000-0000-0000"
+repository-code: "https://github.com/russell-kabir/seeing-research-design-new"
+url: "https://russell-kabir.github.io/seeing-research-design-new/"
+# doi: 10.5281/zenodo.XXXXXXX   # add after Zenodo archives the release
+# license:                      # add an SPDX name (e.g. MIT) once you choose a licence
+keywords:
+  - research methods
+  - second language writing
+  - lexical diversity
+  - syntactic complexity

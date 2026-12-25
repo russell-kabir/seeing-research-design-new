@@ -492,3 +492,7 @@ pre.ma-draft { white-space: pre-wrap; word-break: break-word; background: var(--
 .tip-num { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--treat-soft); color: var(--treat); font-family: var(--mono); font-size: .7rem; align-items: center; justify-content: center; margin-right: 6px; }
 .mini-table tr.hl td { background: var(--treat-soft); }
 .fig svg text.lbl-b { font-weight: 600; fill: var(--ink); }
+
+/* Writing tab: Cite & methods */
+.wr-cite-box { width: 100%; resize: vertical; padding: 10px 12px; border: 1px solid var(--muted); border-radius: 8px;
+  background: var(--paper-2); color: inherit; font: inherit; font-size: .92rem; line-height: 1.55; }

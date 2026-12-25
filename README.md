@@ -20,6 +20,7 @@ shiny::runGitHub("seeing-research-design-new", "russell-kabir", subdir = "app")
 | `app/app.R` | The main app: UI, simulations, statistics, PRISMA diagram, bilingual helpers (`L()`, `P()`, `Lh()`, `Lc()`) |
 | `app/textmetrics.R` | Text measures in base R: CSV reading (UTF-8 BOM / Shift-JIS), tokens, lexical diversity, articles, causal connectives, Krippendorff's α |
 | `app/writing.R` | Writing development tab |
+| `app/cite.R` | Version number, references, and the methods text on the *Cite & methods* page |
 | `app/syntax.R` | Clause-based syntactic complexity (L2SCA measures from a udpipe dependency parse), loaded only when that box is ticked |
 | `app/vocabprofile.R`, `app/data/wordlists/` | Vocabulary profiling and its word lists (NGSL/TSL, CEFR-J, lemmas) |
 | `app/aut.R`, `app/aut_codebook.R` | AUT scoring tab and the Wahbeh codebook (with Japanese labels and keyword hints) |
@@ -60,6 +61,9 @@ Load a CSV with **one paragraph per row** (`student_id, project, attempt, versio
 * **Causal connectives** after Halliday & Hasan (1976): every cell of the causal row, plus an optional "extended" set (thus, that's why…). Ambiguous words (so, then, for, otherwise) get rules and a review flag; the concordance CSV has a `keep` column for hand-checking.
 * **"I think"** count and rate.
 * **Vocabulary profile** (sub-tab 5): each word is reduced to its headword and checked against NGSL 1.01 + TOEIC Service List 1.1 (bands 1–500, 501–1000, 1001–2000, 2001–2801, supplementary, TSL) or the CEFR-J Wordlist 1.5 + Octanove C1/C2 (A1–C2). You get % of tokens per level, off-list words, a colour-coded paragraph, a mean CEFR-J level, and a word-by-word CSV. Any other list (e.g. a licensed JACET8000 or SVL12000) can be uploaded as a CSV with `headword, level`.
+
+### Citing it
+The *Cite & methods* sub-tab writes a Method paragraph in English and Japanese, with references, from the measures that are ticked. Every results download ends with `app_version` and `app_settings` columns. `SOURCES.md` lists the source of each measure and `CITATION.cff` gives the software citation. For a new release, change the version in `app/cite.R` and `CITATION.cff`, then tag it on GitHub.
 
 ## Meta-analysis tab
 A two-stage, cohort-level ("internal" or "mini") meta-analysis for repeated classes, built around the FLCA × speaking self-efficacy (S-SE) cohorts of 8-week courses.

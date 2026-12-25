@@ -4,3 +4,4 @@ site/
 .Rhistory
 .RData
 .DS_Store
+app/data/BUILD
