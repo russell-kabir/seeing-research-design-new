@@ -747,8 +747,8 @@ cards <- list(
        "正規分布、t分布、χ²分布、F分布、二項分布など。確率を塗り、標本を引いてみる。"), "Distributions"),
   list("07", L("Central limit theorem", "中心極限定理"), L("Draw samples from skewed and lumpy populations and watch the sample means turn into a bell curve.",
        "ゆがんだ母集団やでこぼこの母集団から標本を引き、標本平均がベル型になっていく様子を見る。"), "CLT"),
-  list("08", L("Correlation & R²", "相関と R²"), L("Laugh at spurious correlations, explore real ENRO reading data, and see R² as overlapping circles.",
-       "見せかけの相関で笑い、ENRO の実際の読解データを探り、R² を円の重なりとして見る。"), "Correlation"),
+  list("08", L("Correlation & R²", "相関と R²"), L("Laugh at spurious correlations, explore a simulated reading study (or load the real ENRO data), and see R² as overlapping circles.",
+       "見せかけの相関で笑い、シミュレーションの読解データ（または ENRO の実データ）を探り、R² を円の重なりとして見る。"), "Correlation"),
   list("09", L("Meta-analysis", "メタ分析"), L("Pool one effect per class cohort: forest plot, τ, I² and prediction intervals, moderators, funnel and leave-one-out checks, with matching metafor code.",
        "クラスのコホートごとの効果を統合する。フォレストプロット、τ・I²・予測区間、調整変数、ファネルと1つ抜きの確認、対応する metafor のコード。"), "Meta-analysis"),
   list("10", L("Writing development", "ライティングの発達"), L("Upload learner paragraphs and get lexical diversity, sentence complexity, articles and Halliday & Hasan's causal connectives, one row per paragraph.",
@@ -782,10 +782,10 @@ home <- nav_panel(L("Home", "ホーム"), value = "Home",
         em("Experimental methods and statistics for educational research: With examples from teaching and learning in history and social studies."),
         " Uppsala University Publications (CC BY-NC-ND). PRISMA 2020: Page et al. (2021), ", em("BMJ, 372"),
         ", n71. Spurious correlations: Tyler Vigen, tylervigen.com (CC BY 4.0). R² as Euler diagrams follows Heiss, A. (2021), ",
-        "“Visualizing the explained variance of a regression with Euler diagrams.” Reading data: a Japanese subset of the ENglish Reading Online (ENRO) project ",
+        "“Visualizing the explained variance of a regression with Euler diagrams.” The reading study is simulated; its tests follow the ENglish Reading Online (ENRO) project ",
         "(Siegelman et al., 2024, ", em("Language Learning, 74"), "(1), 249–294). Other data in this app are simulated or illustrative."),
       p(class = "small muted ja", lang = "ja", "デザインの説明は Nygren (2026) をページ番号付きで要約・意訳したものです。見せかけの相関は Tyler Vigen (CC BY 4.0)、",
-        "R² のベン図は Heiss (2021) の考え方、読解データは ENRO プロジェクト（Siegelman et al., 2024）の日本人サブセットに基づきます。それ以外のデータはシミュレーションまたは例示用です。"))))
+        "R² のベン図は Heiss (2021) の考え方、読解の研究はシミュレーションで、テストの種類は ENRO プロジェクト（Siegelman et al., 2024）にならっています。それ以外のデータもシミュレーションまたは例示用です。"))))
 
 designs_tab <- nav_panel(L("Designs", "研究デザイン"), value = "Designs",
   div(class = "story wrap",
