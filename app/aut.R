@@ -6,7 +6,8 @@
 #   3. Scores: fluency, flexibility, elaboration, originality per participant × item
 #   4. Two raters: percent agreement and Krippendorff's alpha, plus a disagreement list
 #   5. Semantic distance: in-browser multilingual model, or export/import for SemDis
-# Sourced by app.R after textmetrics.R and aut_codebook.R. JS: viz-aut.js.
+#   6. Cite & methods: Method text and references (text in cite.R)
+# Sourced by app.R after textmetrics.R, cite.R and aut_codebook.R. JS: viz-aut.js.
 # =============================================================================
 
 AUT_DEMO <- read_text_csv("data/aut_demo.csv")$df
@@ -170,7 +171,19 @@ aut_tab <- nav_panel(L("AUT", "AUT 採点"), value = "AUT",
               radioButtons("aut_sd_which", NULL, inline = TRUE, choiceNames = list(L("In-browser", "ブラウザ内"), "SemDis"), choiceValues = c("sd_local", "semdis")),
               fig_head(L("Semantic distance by item", "項目ごとの意味的距離"), L("one dot per response", "点は1つの回答")),
               fig("aut-sd-dots"),
-              uiOutput("aut_sd_check"))))))))
+              uiOutput("aut_sd_check"))))),
+      nav_panel(tagList("6 · ", L("Cite & methods", "引用と方法")), value = "cite",
+        cite_panel_ui("aut",
+          c("Tick the scores you report. The text and references follow your ticks, your data and your codes.",
+            "論文で報告する得点にチェックを入れてください。チェック、データ、コードに合わせて文章と参考文献が変わります。"),
+          list(c("Finish coding first. Flexibility, elaboration and originality are too low or incomplete while responses are uncoded.",
+                 "先にコーディングを終えてください。未コードの回答があると、柔軟性・精緻性・独創性の得点が低くなったり欠けたりします。"),
+               c("A second rater makes your scores much easier to defend. Load both files on the Two raters tab to report agreement.",
+                 "2人目の評定者がいると、得点の信頼性を示しやすくなります。「2人の評定者」タブに2つのファイルを読み込むと、一致度を報告できます。")),
+          checkboxGroupInput("aut_cite_rep", L("What do you report?", "何を報告しますか？"),
+            choiceNames = list(L("Fluency", "流暢性"), L("Flexibility", "柔軟性"), L("Elaboration", "精緻性"), L("Originality", "独創性"), L("Response length", "回答の長さ"),
+                               L("Agreement between two raters", "2人の評定者の一致度"), L("Semantic distance (in-browser)", "意味的距離（ブラウザ内）"), "SemDis"),
+            choiceValues = c("flu", "flex", "elab", "orig", "len", "agree", "sd", "semdis"), selected = c("flu", "flex", "elab", "orig")))))))
 
 
 # ---- Server -------------------------------------------------------------------------
@@ -185,6 +198,8 @@ aut_server <- function(input, output, session) {
   sd_local <- reactiveVal(numeric(0))      # named by row_id
   semdis <- reactiveVal(numeric(0))
   sd_status <- reactiveVal(NULL)
+  semdis_msg <- reactiveVal(NULL)
+  sd_model <- reactiveVal("")              # model behind the current sd_local scores
 
   set_cols <- function(df) {
     cols <- names(df)
@@ -253,8 +268,11 @@ aut_server <- function(input, output, session) {
     its <- unique(d$item); old <- item_map()
     im <- vapply(its, function(it) if (it %in% names(old)) old[[it]] else aut_item_key(it) %||% "custom", "")
     item_map(setNames(im, its))
-    if ("sd_local" %in% names(df) && !isTRUE(input$aut_split)) sd_local(setNames(num_or_na(df$sd_local[d$src]), d$row_id))
-    if ("semdis" %in% names(df) && !isTRUE(input$aut_split)) semdis(setNames(num_or_na(df$semdis[d$src]), d$row_id))
+    # Row IDs repeat across files (r0001…), so scores from the previous data must be cleared here
+    keep <- function(cn) if (cn %in% names(df) && !isTRUE(input$aut_split)) setNames(num_or_na(df[[cn]][d$src]), d$row_id) else numeric(0)
+    sd_local(keep("sd_local")); semdis(keep("semdis"))
+    sd_model(if (any(is.finite(sd_local())) && "app_settings" %in% names(df)) aut_model_from(df$app_settings) else "")
+    sd_status(NULL); semdis_msg(NULL)
     cur(1L)
     its_lab <- vapply(its, function(it) { k <- item_map()[[it]]; if (k == "custom") paste0(it, " (custom ｜ 自作)") else paste0(it, " → ", AUT_CODEBOOK[[k]]$en, " ｜ ", AUT_CODEBOOK[[k]]$ja) }, "")
     updateSelectInput(session, "aut_filter", choices = c("All ｜ すべて" = "", setNames(its, its_lab)), selected = "")
@@ -477,12 +495,12 @@ aut_server <- function(input, output, session) {
   })
   output$aut_codes_csv <- downloadHandler(
     filename = function() { cdr <- gsub("[^A-Za-z0-9_-]", "", input$aut_coder %||% ""); paste0("aut_coded", if (nzchar(cdr)) paste0("_", cdr), ".csv") },
-    content = function(file) write.csv(coded_export(), file, row.names = FALSE, fileEncoding = "UTF-8", na = ""))
+    content = function(file) write.csv(add_stamp(coded_export(), cur_settings()), file, row.names = FALSE, fileEncoding = "UTF-8", na = ""))
 
   # ---- scores ----
   scores <- reactive(aut_scores(full()))
   output$aut_scores_csv <- downloadHandler(filename = "aut_scores.csv",
-    content = function(file) write.csv(scores(), file, row.names = FALSE, fileEncoding = "UTF-8", na = ""))
+    content = function(file) write.csv(add_stamp(scores(), cur_settings()), file, row.names = FALSE, fileEncoding = "UTF-8", na = ""))
 
   observe({
     s <- scores(); req(nrow(s)); k <- input$aut_score_metric; req(k %in% names(s))
@@ -585,7 +603,49 @@ aut_server <- function(input, output, session) {
   output$aut_rel_csv <- downloadHandler(filename = "aut_disagreements.csv",
     content = function(file) { r <- rel(); d <- if (is.null(r) || !is.null(r$err)) data.frame() else r$dis
       if (nrow(d)) { d$final_valid <- ""; d$final_category <- ""; d$final_elaboration <- ""; d$final_originality <- "" }
-      write.csv(d, file, row.names = FALSE, fileEncoding = "UTF-8", na = "") })
+      write.csv(add_stamp(d, "two_raters"), file, row.names = FALSE, fileEncoding = "UTF-8", na = "") })
+
+  # ---- version, settings and methods text ----
+  n_keyword <- reactive({ cd <- codes(); if (is.null(cd)) 0L else sum(cd$cat_source == "keyword" & !is.na(cd$category)) })
+  cur_settings <- reactive(aut_settings(item_map(), gsub(";", ",", trimws(input$aut_coder %||% ""), fixed = TRUE), n_keyword(), sd_model()))
+  # tick a result as soon as it exists
+  tick <- function(k) { cur <- isolate(input$aut_cite_rep); if (!(k %in% cur)) updateCheckboxGroupInput(session, "aut_cite_rep", selected = c(cur, k)) }
+  observe(if (any(is.finite(sd_local()))) tick("sd"))
+  observe(if (any(is.finite(semdis()))) tick("semdis"))
+  observe({ r <- rel(); if (!is.null(r) && is.null(r$err)) tick("agree") })
+
+  output$aut_cite_text <- renderUI({
+    d <- full(); im <- item_map(); rep <- input$aut_cite_rep %||% character(0); r <- rel(); w <- list()
+    if (identical(aut_file()$name, "demo")) w <- c(w, list(c("These are the demo responses. Load your own CSV first.", "これはデモの回答です。先に自分の CSV を読み込んでください。")))
+    nu <- sum(!is_coded(d))
+    if (nu && any(c("flex", "elab", "orig") %in% rep)) w <- c(w, list(c(sprintf("Responses with no category yet: %d of %d.", nu, nrow(d)), sprintf("%d 件中 %d 件の回答にまだカテゴリーがありません。", nrow(d), nu))))
+    ok <- d$valid == 1; ne <- sum(ok & is.na(d$elaboration)); no <- sum(ok & is.na(d$originality))
+    if (ne && "elab" %in% rep) w <- c(w, list(c(sprintf("Valid responses with no elaboration rating: %d.", ne), sprintf("妥当な回答のうち %d 件に精緻性の評定がありません。", ne))))
+    if (no && "orig" %in% rep) w <- c(w, list(c(sprintf("Valid responses with no originality rating: %d.", no), sprintf("妥当な回答のうち %d 件に独創性の評定がありません。", no))))
+    if (n_keyword() && "flex" %in% rep) w <- c(w, list(c(sprintf("Categories filled from keywords that nobody has confirmed: %d.", n_keyword()), sprintf("%d 件のカテゴリーはキーワードで埋めたままで、まだ確認されていません。", n_keyword()))))
+    # leave out anything that is ticked but has no result
+    have <- c(agree = !is.null(r) && is.null(r$err), sd = any(is.finite(d$sd_local)), semdis = any(is.finite(d$semdis)))
+    miss <- list(agree = c("Agreement is ticked, but no rater files are loaded on the Two raters tab.", "一致度にチェックがありますが、「2人の評定者」タブにファイルが読み込まれていません。"),
+                 sd = c("Semantic distance is ticked, but it has not been computed for these responses.", "意味的距離にチェックがありますが、この回答ではまだ計算されていません。"),
+                 semdis = c("SemDis is ticked, but no SemDis results are loaded.", "SemDis にチェックがありますが、結果が読み込まれていません。"))
+    for (k in names(have)) if (k %in% rep && !have[[k]]) { w <- c(w, miss[k]); rep <- setdiff(rep, k) }
+    if ("sd" %in% rep && !nzchar(sd_model())) w <- c(w, list(c("This file does not say which model made the semantic distance scores. Fill in its name.", "意味的距離を計算したモデルの名前がファイルに記録されていません。自分で書き入れてください。")))
+    its <- unique(d$item); key <- unname(im[its]); key[is.na(key)] <- "custom"
+    name <- function(lang) ifelse(key == "custom", its, vapply(key, function(k) if (k == "custom") "" else if (lang == "en") tolower(AUT_CODEBOOK[[k]]$en) else AUT_CODEBOOK[[k]]$ja, ""))
+    agree <- NULL
+    if (have[["agree"]]) {
+      al <- setNames(vapply(r$resp, `[[`, 0, "alpha"), vapply(r$resp, `[[`, "", "field"))
+      al <- al[c(TRUE, "flex" %in% rep, "elab" %in% rep, "orig" %in% rep) & !is.na(al)]
+      agree <- list(n = r$n, alpha = al)
+      if (!length(al)) { rep <- setdiff(rep, "agree"); w <- c(w, list(c("Alpha could not be computed from the two rater files.", "2人のファイルから α を計算できませんでした。"))) }
+    }
+    f <- is.finite(d$sd_local) & is.finite(d$originality) & ok
+    s <- list(n = nrow(d), np = length(unique(d$id)), items = data.frame(item = its, en = name("en"), ja = name("ja"), custom = key == "custom", stringsAsFactors = FALSE),
+              has_cond = length(unique(d$cond)) > 1, n_invalid = sum(!ok), english = any(is.finite(d$n_words)), agree = agree, sd_model = sd_model(),
+              sd = if ("orig" %in% rep && sum(f) >= 5 && sd(d$sd_local[f]) > 0 && sd(d$originality[f]) > 0) list(r = cor(d$sd_local[f], d$originality[f]), n = sum(f)),
+              japanese = any(grepl("[\\p{Han}\\p{Hiragana}\\p{Katakana}]", d$response, perl = TRUE)))
+    cite_panel_text("aut", aut_methods(rep, s, "en"), aut_methods(rep, s, "ja"), refs_text(aut_ref_keys(rep, s)), w)
+  })
 
   # ---- semantic distance ----
   observeEvent(input$aut_sd_run, {
@@ -598,7 +658,9 @@ aut_server <- function(input, output, session) {
   observeEvent(input$aut_sd_result, {
     r <- input$aut_sd_result
     v <- num_or_na(unlist(lapply(r$dist, function(x) if (is.null(x)) NA else x)))
-    sd_local(setNames(v, unlist(r$row_id)))
+    ids <- as.character(unlist(r$row_id))
+    if (!identical(ids, rows()$row_id)) return()   # the data changed while the model was running
+    sd_local(setNames(v, ids)); sd_model(as.character(r$model %||% ""))
     sd_status(list(stage = "done", msg = sprintf("Done: %d responses scored with %s.", sum(!is.na(v)), r$model)))
     updateRadioButtons(session, "aut_sd_which", selected = "sd_local")
   })
@@ -617,7 +679,6 @@ aut_server <- function(input, output, session) {
   output$aut_semdis_csv <- downloadHandler(filename = "semdis_upload.csv",
     content = function(file) { d <- rows()
       write.csv(data.frame(row_id = d$row_id, item = d$item, response = d$response, stringsAsFactors = FALSE), file, row.names = FALSE, fileEncoding = "UTF-8") })
-  semdis_msg <- reactiveVal(NULL)
   observeEvent(input$aut_semdis_in, {
     tryCatch({
       df <- read_text_csv(input$aut_semdis_in$datapath)$df
